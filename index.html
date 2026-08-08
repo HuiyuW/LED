@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>LED Board Control</title>
+    <title>LED Studio</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -11,18 +11,12 @@
       <section class="workspace">
         <header class="topbar">
           <div>
-            <h1>LED Board</h1>
-            <p>64 x 32 Matrix Portal controller</p>
+            <h1>LED Studio</h1>
+            <p>Draw, write text, import images, and preview 64 x 32 frames</p>
           </div>
           <div class="status-strip">
-            <span class="status-pill" id="mqttStatus">
-              <span class="dot dot-idle"></span>
-              MQTT Disconnected
-            </span>
-            <span class="status-pill" id="ledStatus">
-              <span class="dot dot-idle"></span>
-              LED Unknown
-            </span>
+            <span class="status-pill" id="mqttStatus"><span class="dot dot-idle"></span>MQTT Disconnected</span>
+            <span class="status-pill" id="ledStatus"><span class="dot dot-idle"></span>LED Unknown</span>
           </div>
         </header>
 
@@ -30,12 +24,7 @@
           <form class="connection-panel" id="connectionForm">
             <label>
               Host
-              <input
-                id="hostInput"
-                autocomplete="off"
-                spellcheck="false"
-                value="lbbfe681.ala.eu-central-1.emqxsl.com"
-              />
+              <input id="hostInput" autocomplete="off" spellcheck="false" value="lbbfe681.ala.eu-central-1.emqxsl.com" />
             </label>
 
             <div class="split">
@@ -71,41 +60,132 @@
           </form>
 
           <section class="control-panel">
-            <div class="editor-head">
-              <div class="tool-group color-group">
-                <label class="color-label">
+            <div class="mode-tabs" role="tablist" aria-label="Editor modes">
+              <button class="mode-tab is-active" data-mode="draw" type="button">Draw</button>
+              <button class="mode-tab" data-mode="text" type="button">Text</button>
+              <button class="mode-tab" data-mode="image" type="button">Image</button>
+            </div>
+
+            <div class="mode-panel is-active" data-panel="draw">
+              <div class="tool-row">
+                <label>
                   Color
-                  <input id="colorInput" type="color" value="#ff80ff" />
+                  <input id="drawColorInput" type="color" value="#ff80ff" />
                 </label>
-                <button class="color-chip" data-color-select="#ff0000" type="button"></button>
-                <button class="color-chip" data-color-select="#00ff00" type="button"></button>
-                <button class="color-chip" data-color-select="#0000ff" type="button"></button>
-                <button class="color-chip" data-color-select="#ff80ff" type="button"></button>
-                <button class="color-chip" data-color-select="#ffffff" type="button"></button>
-              </div>
-
-              <div class="tool-group">
-                <button class="tool-button is-active" data-tool="pencil" type="button">Pencil</button>
-                <button class="tool-button" data-tool="eraser" type="button">Eraser</button>
-              </div>
-
-              <div class="tool-group push-tools">
-                <button id="clearButton" type="button">Clear</button>
-                <button class="primary requires-connection" id="sendDrawingButton" type="button" disabled>
-                  Send Drawing
-                </button>
+                <label>
+                  Brush
+                  <input id="brushInput" min="1" max="5" step="1" type="range" value="1" />
+                </label>
+                <div class="button-cluster">
+                  <button class="tool-button is-active" data-draw-tool="pencil" type="button">Pencil</button>
+                  <button class="tool-button" data-draw-tool="eraser" type="button">Eraser</button>
+                  <button id="fillDrawButton" type="button">Fill</button>
+                  <button id="clearDrawButton" type="button">Clear</button>
+                </div>
               </div>
             </div>
 
-            <div class="preview" aria-label="LED pixel editor">
-              <div class="matrix-preview" id="matrixPreview"></div>
+            <div class="mode-panel" data-panel="text">
+              <div class="text-grid">
+                <label class="text-field">
+                  Text
+                  <textarea id="textInput" rows="3" placeholder="Type text or emoji here">Hello ❤️</textarea>
+                </label>
+                <label>
+                  Text color
+                  <input id="textColorInput" type="color" value="#ffffff" />
+                </label>
+                <label>
+                  Background
+                  <input id="textBgInput" type="color" value="#000000" />
+                </label>
+              </div>
+              <div class="slider-grid text-sliders">
+                <label>
+                  Font size
+                  <input id="fontSizeInput" min="8" max="32" step="1" type="range" value="18" />
+                </label>
+                <label>
+                  Y position
+                  <input id="textYInput" min="0" max="31" step="1" type="range" value="22" />
+                </label>
+                <label>
+                  Scroll speed
+                  <input id="scrollSpeedInput" min="1" max="12" step="1" type="range" value="4" />
+                </label>
+                <label class="checkbox-row live-toggle">
+                  <input id="scrollInput" type="checkbox" checked />
+                  <span>Scroll long text</span>
+                </label>
+              </div>
+              <div class="action-row compact-actions">
+                <button id="restartTextButton" type="button">Restart Text</button>
+                <button id="stopTextButton" type="button">Stop Scroll</button>
+              </div>
             </div>
 
-            <div class="command-grid">
-              <button class="swatch red requires-connection" data-command="fill" data-color="#ff0000">Red</button>
-              <button class="swatch green requires-connection" data-command="fill" data-color="#00ff00">Green</button>
-              <button class="swatch blue requires-connection" data-command="fill" data-color="#0000ff">Blue</button>
-              <button class="swatch heart requires-connection" data-command="heart">Heart</button>
+            <div class="mode-panel" data-panel="image">
+              <div class="import-row">
+                <label class="file-input">
+                  Image
+                  <input id="imageInput" accept="image/*" type="file" />
+                </label>
+                <label>
+                  Orientation
+                  <select id="orientationInput">
+                    <option value="landscape">Landscape 64 x 32</option>
+                    <option value="portrait">Portrait source rotated to 64 x 32</option>
+                  </select>
+                </label>
+                <label>
+                  Fit
+                  <select id="fitInput">
+                    <option value="cover">Crop to fill</option>
+                    <option value="contain">Fit with black bars</option>
+                  </select>
+                </label>
+              </div>
+              <div class="slider-grid">
+                <label>
+                  X offset
+                  <input id="offsetXInput" min="-100" max="100" step="1" type="range" value="0" />
+                </label>
+                <label>
+                  Y offset
+                  <input id="offsetYInput" min="-100" max="100" step="1" type="range" value="0" />
+                </label>
+                <label>
+                  Zoom
+                  <input id="zoomInput" min="100" max="300" step="1" type="range" value="100" />
+                </label>
+                <label>
+                  Brightness
+                  <input id="brightnessInput" min="20" max="100" step="1" type="range" value="100" />
+                </label>
+              </div>
+              <div class="action-row compact-actions">
+                <button id="centerButton" type="button">Center</button>
+                <button id="resetImageButton" type="button">Reset Image</button>
+              </div>
+            </div>
+
+            <div class="preview-wrap">
+              <canvas id="sourceCanvas" width="640" height="320"></canvas>
+              <div class="matrix-preview" id="matrixPreview" aria-label="LED frame preview"></div>
+            </div>
+
+            <div class="action-row">
+              <button id="clearFrameButton" type="button">Clear Frame</button>
+              <button class="primary requires-connection" id="sendFrameButton" type="button" disabled>Send to LED</button>
+              <label class="checkbox-row live-toggle">
+                <input id="liveInput" type="checkbox" checked />
+                <span>Live update</span>
+              </label>
+            </div>
+
+            <div class="frame-meta">
+              <span id="modeInfo">Draw mode</span>
+              <span id="frameInfo">0 colored pixels</span>
             </div>
 
             <pre class="log" id="logOutput" aria-live="polite"></pre>
@@ -114,6 +194,7 @@
       </section>
     </main>
 
+    <canvas id="workCanvas" width="64" height="32" hidden></canvas>
     <script src="./mqtt-lite.js"></script>
     <script src="./app.js"></script>
   </body>

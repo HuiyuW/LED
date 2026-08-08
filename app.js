@@ -11,13 +11,39 @@ const elements = {
   mqttStatus: document.querySelector("#mqttStatus"),
   ledStatus: document.querySelector("#ledStatus"),
   log: document.querySelector("#logOutput"),
+  modeTabs: document.querySelectorAll("[data-mode]"),
+  modePanels: document.querySelectorAll("[data-panel]"),
+  drawColor: document.querySelector("#drawColorInput"),
+  brush: document.querySelector("#brushInput"),
+  drawTools: document.querySelectorAll("[data-draw-tool]"),
+  fillDraw: document.querySelector("#fillDrawButton"),
+  clearDraw: document.querySelector("#clearDrawButton"),
+  text: document.querySelector("#textInput"),
+  textColor: document.querySelector("#textColorInput"),
+  textBg: document.querySelector("#textBgInput"),
+  fontSize: document.querySelector("#fontSizeInput"),
+  textY: document.querySelector("#textYInput"),
+  scrollSpeed: document.querySelector("#scrollSpeedInput"),
+  scroll: document.querySelector("#scrollInput"),
+  restartText: document.querySelector("#restartTextButton"),
+  stopText: document.querySelector("#stopTextButton"),
+  image: document.querySelector("#imageInput"),
+  orientation: document.querySelector("#orientationInput"),
+  fit: document.querySelector("#fitInput"),
+  offsetX: document.querySelector("#offsetXInput"),
+  offsetY: document.querySelector("#offsetYInput"),
+  zoom: document.querySelector("#zoomInput"),
+  brightness: document.querySelector("#brightnessInput"),
+  center: document.querySelector("#centerButton"),
+  resetImage: document.querySelector("#resetImageButton"),
+  clearFrame: document.querySelector("#clearFrameButton"),
+  sendFrame: document.querySelector("#sendFrameButton"),
+  live: document.querySelector("#liveInput"),
+  sourceCanvas: document.querySelector("#sourceCanvas"),
+  workCanvas: document.querySelector("#workCanvas"),
   preview: document.querySelector("#matrixPreview"),
-  color: document.querySelector("#colorInput"),
-  clear: document.querySelector("#clearButton"),
-  sendDrawing: document.querySelector("#sendDrawingButton"),
-  commandButtons: document.querySelectorAll("[data-command]"),
-  colorButtons: document.querySelectorAll("[data-color-select]"),
-  toolButtons: document.querySelectorAll("[data-tool]"),
+  modeInfo: document.querySelector("#modeInfo"),
+  frameInfo: document.querySelector("#frameInfo"),
   connectionButtons: document.querySelectorAll(".requires-connection"),
 };
 
@@ -29,82 +55,134 @@ const HEIGHT = 32;
 const PIXEL_COUNT = WIDTH * HEIGHT;
 const BLACK = "#000000";
 const PIXELS_PER_PACKET = 80;
+const LIVE_DEBOUNCE_MS = 420;
+const SCROLL_INTERVAL_MS = 420;
 
 let client = null;
+let activeMode = "draw";
+let activeDrawTool = "pencil";
+let sourceImage = null;
+let sourceName = "";
 let previewPixels = [];
 let frameBuffer = Array(PIXEL_COUNT).fill(BLACK);
-let activeTool = "pencil";
+let liveTimer = null;
+let scrollTimer = null;
+let scrollX = WIDTH;
+let textWidth = 0;
+let sending = false;
 let drawing = false;
+let sendQueued = false;
 
 boot();
 
 function boot() {
   buildPreview();
+  drawEmptyState();
   loadSettings();
+  bindEvents();
   setMqttStatus("idle", "MQTT Disconnected");
   setLedStatus("idle", "LED Unknown");
-  setConnectionButtonsDisabled(true);
+  renderActiveMode(false);
+  updateActionStates();
+  log("Ready");
+}
 
+function bindEvents() {
   elements.form.addEventListener("submit", (event) => {
     event.preventDefault();
     connect();
   });
 
-  elements.disconnect.addEventListener("click", () => {
-    disconnect();
+  elements.disconnect.addEventListener("click", disconnect);
+
+  elements.modeTabs.forEach((button) => {
+    button.addEventListener("click", () => setMode(button.dataset.mode));
   });
 
-  elements.commandButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      sendCommand(button);
-    });
+  elements.drawTools.forEach((button) => {
+    button.addEventListener("click", () => setDrawTool(button.dataset.drawTool));
   });
 
-  elements.colorButtons.forEach((button) => {
-    const color = button.dataset.colorSelect;
-    button.style.background = color;
-    button.addEventListener("click", () => {
-      elements.color.value = color;
-      setTool("pencil");
-    });
+  elements.fillDraw.addEventListener("click", () => {
+    fillFrame(normalizeColor(elements.drawColor.value));
+    renderSourcePreview();
+    maybeLiveSend();
   });
 
-  elements.toolButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      setTool(button.dataset.tool);
-    });
-  });
-
-  elements.clear.addEventListener("click", () => {
-    clearCanvas();
-    log("Canvas cleared locally");
-  });
-
-  elements.sendDrawing.addEventListener("click", () => {
-    sendDrawing();
+  elements.clearDraw.addEventListener("click", () => {
+    clearFrame(false);
+    maybeLiveSend();
   });
 
   elements.preview.addEventListener("pointerdown", (event) => {
+    if (activeMode !== "draw") {
+      return;
+    }
+
     drawing = true;
     elements.preview.setPointerCapture(event.pointerId);
     paintFromEvent(event);
   });
 
   elements.preview.addEventListener("pointermove", (event) => {
-    if (drawing) {
+    if (drawing && activeMode === "draw") {
       paintFromEvent(event);
     }
   });
 
   elements.preview.addEventListener("pointerup", () => {
     drawing = false;
+    maybeLiveSend();
   });
 
   elements.preview.addEventListener("pointercancel", () => {
     drawing = false;
   });
 
-  log("Ready");
+  [elements.drawColor, elements.brush].forEach((input) => {
+    input.addEventListener("input", () => renderSourcePreview());
+  });
+
+  [elements.text, elements.textColor, elements.textBg, elements.fontSize, elements.textY, elements.scrollSpeed, elements.scroll].forEach((input) => {
+    input.addEventListener("input", () => {
+      restartTextScroll();
+      renderActiveMode(true);
+    });
+  });
+
+  elements.restartText.addEventListener("click", () => {
+    elements.scroll.checked = true;
+    restartTextScroll();
+    renderActiveMode(true);
+  });
+
+  elements.stopText.addEventListener("click", () => {
+    elements.scroll.checked = false;
+    stopTextScroll();
+    renderActiveMode(true);
+  });
+
+  elements.image.addEventListener("change", handleImageFile);
+  [elements.orientation, elements.fit, elements.offsetX, elements.offsetY, elements.zoom, elements.brightness].forEach((input) => {
+    input.addEventListener("input", () => renderActiveMode(true));
+  });
+
+  elements.center.addEventListener("click", () => {
+    elements.offsetX.value = "0";
+    elements.offsetY.value = "0";
+    renderActiveMode(true);
+  });
+
+  elements.resetImage.addEventListener("click", () => {
+    resetImageControls();
+    renderActiveMode(true);
+  });
+
+  elements.clearFrame.addEventListener("click", () => {
+    clearFrame(true);
+  });
+
+  elements.sendFrame.addEventListener("click", () => sendCurrentFrame());
 }
 
 function buildPreview() {
@@ -118,47 +196,62 @@ function buildPreview() {
   }
 
   elements.preview.append(fragment);
-  renderHeartPreview();
 }
 
-function renderHeartPreview() {
-  frameBuffer = Array(PIXEL_COUNT).fill(BLACK);
+function setMode(mode) {
+  if (activeMode === mode) {
+    return;
+  }
 
-  previewPixels.forEach((pixel, index) => {
-    const x = index % WIDTH;
-    const y = Math.floor(index / WIDTH);
-    const glow = x > 19 && x < 45 && y > 8 && y < 24 && Math.abs(x - 32) + Math.abs(y - 16) < 17;
-    pixel.style.background = glow ? "#351421" : BLACK;
+  activeMode = mode;
+  drawing = false;
+
+  elements.modeTabs.forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.mode === mode);
   });
-}
 
-function renderFill(color) {
-  frameBuffer.fill(color);
-
-  previewPixels.forEach((pixel) => {
-    pixel.style.background = color;
+  elements.modePanels.forEach((panel) => {
+    panel.classList.toggle("is-active", panel.dataset.panel === mode);
   });
+
+  if (mode !== "text") {
+    stopTextScroll();
+  } else {
+    restartTextScroll();
+  }
+
+  renderActiveMode(true);
 }
 
-function clearCanvas() {
-  frameBuffer.fill(BLACK);
+function setDrawTool(tool) {
+  activeDrawTool = tool;
 
-  previewPixels.forEach((pixel) => {
-    pixel.style.background = BLACK;
+  elements.drawTools.forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.drawTool === tool);
   });
 }
 
 function paintFromEvent(event) {
   event.preventDefault();
-
   const point = eventToPixel(event);
 
   if (!point) {
     return;
   }
 
-  const color = activeTool === "eraser" ? BLACK : normalizeColor(elements.color.value);
-  setPixel(point.x, point.y, color);
+  const color = activeDrawTool === "eraser" ? BLACK : normalizeColor(elements.drawColor.value);
+  const brushSize = Number(elements.brush.value);
+  const radius = Math.floor(brushSize / 2);
+
+  for (let y = point.y - radius; y <= point.y + radius; y += 1) {
+    for (let x = point.x - radius; x <= point.x + radius; x += 1) {
+      if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) {
+        setPixel(x, y, color);
+      }
+    }
+  }
+
+  renderSourcePreview();
 }
 
 function eventToPixel(event) {
@@ -175,21 +268,325 @@ function eventToPixel(event) {
 
 function setPixel(x, y, color) {
   const index = y * WIDTH + x;
-
-  if (frameBuffer[index] === color) {
-    return;
-  }
-
   frameBuffer[index] = color;
   previewPixels[index].style.background = color;
 }
 
-function setTool(tool) {
-  activeTool = tool;
-
-  elements.toolButtons.forEach((button) => {
-    button.classList.toggle("is-active", button.dataset.tool === tool);
+function fillFrame(color) {
+  frameBuffer.fill(color);
+  previewPixels.forEach((pixel) => {
+    pixel.style.background = color;
   });
+  updateFrameInfo();
+}
+
+function clearFrame(sendToLed) {
+  stopTextScroll();
+  frameBuffer.fill(BLACK);
+  previewPixels.forEach((pixel) => {
+    pixel.style.background = BLACK;
+  });
+  renderSourcePreview();
+  updateFrameInfo();
+
+  if (sendToLed) {
+    maybeLiveSend(true);
+  }
+}
+
+function renderActiveMode(allowLive) {
+  if (activeMode === "draw") {
+    renderSourcePreview();
+    updateFrameInfo("Draw mode");
+  }
+
+  if (activeMode === "text") {
+    renderTextFrame();
+  }
+
+  if (activeMode === "image") {
+    renderImageFrame();
+  }
+
+  updateActionStates();
+
+  if (allowLive) {
+    maybeLiveSend();
+  }
+}
+
+function renderSourcePreview() {
+  frameBufferToWorkCanvas();
+  const ctx = elements.sourceCanvas.getContext("2d");
+  ctx.fillStyle = "#10161a";
+  ctx.fillRect(0, 0, elements.sourceCanvas.width, elements.sourceCanvas.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(elements.workCanvas, 0, 0, elements.sourceCanvas.width, elements.sourceCanvas.height);
+}
+
+function frameBufferToWorkCanvas() {
+  const ctx = elements.workCanvas.getContext("2d");
+  const imageData = ctx.createImageData(WIDTH, HEIGHT);
+
+  frameBuffer.forEach((color, index) => {
+    const offset = index * 4;
+    const red = parseInt(color.slice(1, 3), 16);
+    const green = parseInt(color.slice(3, 5), 16);
+    const blue = parseInt(color.slice(5, 7), 16);
+
+    imageData.data[offset] = red;
+    imageData.data[offset + 1] = green;
+    imageData.data[offset + 2] = blue;
+    imageData.data[offset + 3] = 255;
+  });
+
+  ctx.putImageData(imageData, 0, 0);
+}
+function renderTextFrame() {
+  const text = elements.text.value || "";
+  const ctx = elements.workCanvas.getContext("2d", { willReadFrequently: true });
+  const sourceCtx = elements.sourceCanvas.getContext("2d");
+  const fontSize = Number(elements.fontSize.value);
+  const y = Number(elements.textY.value);
+  const bg = normalizeColor(elements.textBg.value);
+  const color = normalizeColor(elements.textColor.value);
+
+  ctx.clearRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.font = fontString(fontSize);
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = color;
+
+  textWidth = Math.ceil(ctx.measureText(text).width);
+  const shouldScroll = elements.scroll.checked && textWidth > WIDTH;
+  const x = shouldScroll ? scrollX : Math.floor((WIDTH - textWidth) / 2);
+  ctx.fillText(text, x, y);
+
+  updateFrameFromWorkCanvas();
+
+  sourceCtx.fillStyle = "#10161a";
+  sourceCtx.fillRect(0, 0, elements.sourceCanvas.width, elements.sourceCanvas.height);
+  sourceCtx.imageSmoothingEnabled = false;
+  sourceCtx.drawImage(elements.workCanvas, 0, 0, elements.sourceCanvas.width, elements.sourceCanvas.height);
+
+  updateFrameInfo(shouldScroll ? `Text mode · scrolling · ${textWidth}px wide` : `Text mode · ${textWidth}px wide`);
+
+  if (shouldScroll && !scrollTimer) {
+    startTextScroll();
+  }
+
+  if (!shouldScroll) {
+    stopTextScroll();
+  }
+}
+
+function startTextScroll() {
+  stopTextScroll(false);
+  scrollTimer = window.setInterval(() => {
+    const speed = Number(elements.scrollSpeed.value);
+    scrollX -= speed;
+
+    if (scrollX < -textWidth - 2) {
+      scrollX = WIDTH;
+    }
+
+    renderTextFrame();
+
+    if (client && elements.live.checked) {
+      sendCurrentFrame();
+    }
+  }, SCROLL_INTERVAL_MS);
+}
+
+function stopTextScroll(reset = false) {
+  if (scrollTimer) {
+    window.clearInterval(scrollTimer);
+    scrollTimer = null;
+  }
+
+  if (reset) {
+    scrollX = WIDTH;
+  }
+}
+
+function restartTextScroll() {
+  stopTextScroll(true);
+}
+
+function fontString(size) {
+  return `700 ${size}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", Arial, sans-serif`;
+}
+
+async function handleImageFile() {
+  const file = elements.image.files && elements.image.files[0];
+
+  if (!file) {
+    return;
+  }
+
+  try {
+    sourceImage = await loadImage(file);
+    sourceName = file.name;
+
+    if (sourceImage.naturalHeight > sourceImage.naturalWidth) {
+      elements.orientation.value = "portrait";
+    } else {
+      elements.orientation.value = "landscape";
+    }
+
+    resetImageControls(false);
+    setMode("image");
+    log(`Loaded image: ${file.name}`);
+  } catch (error) {
+    log(`Image load failed: ${error.message}`);
+  }
+}
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+
+    image.addEventListener("load", () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    });
+
+    image.addEventListener("error", () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Unsupported image file"));
+    });
+
+    image.src = url;
+  });
+}
+
+function resetImageControls(resetOrientation = true) {
+  if (resetOrientation) {
+    elements.orientation.value = "landscape";
+  }
+
+  elements.fit.value = "cover";
+  elements.offsetX.value = "0";
+  elements.offsetY.value = "0";
+  elements.zoom.value = "100";
+  elements.brightness.value = "100";
+}
+
+function renderImageFrame() {
+  if (!sourceImage) {
+    drawEmptyState("Image mode · no image loaded");
+    return;
+  }
+
+  drawImageToCanvas(elements.sourceCanvas, 640, 320, false);
+  drawImageToCanvas(elements.workCanvas, WIDTH, HEIGHT, true);
+  updateFrameFromWorkCanvas(Number(elements.brightness.value) / 100);
+  updateFrameInfo(`Image mode · ${sourceName} · ${sourceImage.naturalWidth} x ${sourceImage.naturalHeight}`);
+}
+
+function drawImageToCanvas(canvas, width, height, quantizeOutput) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: quantizeOutput });
+  const orientation = elements.orientation.value;
+  const fit = elements.fit.value;
+  const sourceWidth = orientation === "portrait" ? sourceImage.naturalHeight : sourceImage.naturalWidth;
+  const sourceHeight = orientation === "portrait" ? sourceImage.naturalWidth : sourceImage.naturalHeight;
+  const baseScale = fit === "cover"
+    ? Math.max(width / sourceWidth, height / sourceHeight)
+    : Math.min(width / sourceWidth, height / sourceHeight);
+  const scale = baseScale * (Number(elements.zoom.value) / 100);
+  const offsetX = (Number(elements.offsetX.value) / 100) * width;
+  const offsetY = (Number(elements.offsetY.value) / 100) * height;
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = BLACK;
+  ctx.fillRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = quantizeOutput ? "high" : "medium";
+
+  ctx.save();
+  ctx.translate(width / 2 + offsetX, height / 2 + offsetY);
+  ctx.scale(scale, scale);
+
+  if (orientation === "portrait") {
+    ctx.rotate(Math.PI / 2);
+  }
+
+  ctx.drawImage(sourceImage, -sourceImage.naturalWidth / 2, -sourceImage.naturalHeight / 2);
+  ctx.restore();
+}
+
+function updateFrameFromWorkCanvas(brightness = 1) {
+  const ctx = elements.workCanvas.getContext("2d", { willReadFrequently: true });
+  const imageData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+
+  for (let index = 0; index < PIXEL_COUNT; index += 1) {
+    const offset = index * 4;
+    const alpha = imageData.data[offset + 3];
+    let color = BLACK;
+
+    if (alpha > 8) {
+      const red = imageData.data[offset] * brightness;
+      const green = imageData.data[offset + 1] * brightness;
+      const blue = imageData.data[offset + 2] * brightness;
+      color = quantizeRgb332(red, green, blue);
+    }
+
+    frameBuffer[index] = color;
+    previewPixels[index].style.background = color;
+  }
+}
+
+function drawEmptyState(label = "Draw mode") {
+  const sourceCtx = elements.sourceCanvas.getContext("2d");
+  sourceCtx.fillStyle = "#10161a";
+  sourceCtx.fillRect(0, 0, elements.sourceCanvas.width, elements.sourceCanvas.height);
+
+  frameBuffer.fill(BLACK);
+  previewPixels.forEach((pixel) => {
+    pixel.style.background = BLACK;
+  });
+
+  updateFrameInfo(label);
+}
+
+function quantizeRgb332(red, green, blue) {
+  const r = Math.round(clamp(red, 0, 255) / 255 * 7);
+  const g = Math.round(clamp(green, 0, 255) / 255 * 7);
+  const b = Math.round(clamp(blue, 0, 255) / 255 * 3);
+  const rq = Math.round(r * 255 / 7);
+  const gq = Math.round(g * 255 / 7);
+  const bq = Math.round(b * 255 / 3);
+
+  if (rq < 5 && gq < 5 && bq < 5) {
+    return BLACK;
+  }
+
+  return rgbToHex(rq, gq, bq);
+}
+
+function rgbToHex(red, green, blue) {
+  return `#${toHex(red)}${toHex(green)}${toHex(blue)}`;
+}
+
+function toHex(value) {
+  return Math.round(clamp(value, 0, 255)).toString(16).padStart(2, "0");
+}
+
+function normalizeColor(color) {
+  return color.toLowerCase();
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function updateFrameInfo(label = elements.modeInfo.textContent) {
+  const colored = frameBuffer.filter((color) => color !== BLACK).length;
+  const colors = new Set(frameBuffer).size;
+  elements.modeInfo.textContent = label;
+  elements.frameInfo.textContent = `${colored} colored pixels · ${colors} colors`;
 }
 
 function connect() {
@@ -211,9 +608,10 @@ function connect() {
     setMqttStatus("ok", "MQTT Connected");
     elements.connect.disabled = true;
     elements.disconnect.disabled = false;
-    setConnectionButtonsDisabled(false);
     client.subscribe(STATUS_TOPIC);
+    updateActionStates();
     log(`Connected to ${settings.host}`);
+    maybeLiveSend(true);
   });
 
   client.addEventListener("message", (event) => {
@@ -225,15 +623,13 @@ function connect() {
     }
   });
 
-  client.addEventListener("suback", () => {
-    log(`Subscribed ${STATUS_TOPIC}`);
-  });
+  client.addEventListener("suback", () => log(`Subscribed ${STATUS_TOPIC}`));
 
   client.addEventListener("close", () => {
     setMqttStatus("idle", "MQTT Disconnected");
     elements.connect.disabled = false;
     elements.disconnect.disabled = true;
-    setConnectionButtonsDisabled(true);
+    updateActionStates();
     log("Connection closed");
   });
 
@@ -256,61 +652,57 @@ function disconnect() {
   setMqttStatus("idle", "MQTT Disconnected");
   elements.connect.disabled = false;
   elements.disconnect.disabled = true;
-  setConnectionButtonsDisabled(true);
+  updateActionStates();
 }
 
-function sendCommand(button) {
-  const command = button.dataset.command;
-  let payload;
-
-  if (command === "fill") {
-    payload = { command: "fill", color: button.dataset.color };
-  }
-
-  if (command === "heart") {
-    payload = { command: "heart" };
-  }
-
-  if (!payload) {
+function maybeLiveSend(immediate = false) {
+  if (!client || !elements.live.checked) {
     return;
   }
 
-  try {
-    publishJson(payload);
-
-    if (command === "fill") {
-      renderFill(button.dataset.color);
-    }
-
-    if (command === "heart") {
-      renderHeartPreview();
-    }
-
-    log(`${FRAME_TOPIC} ${JSON.stringify(payload)}`);
-  } catch (error) {
-    log(error.message);
-    setMqttStatus("warn", "MQTT Error");
-  }
+  window.clearTimeout(liveTimer);
+  liveTimer = window.setTimeout(sendCurrentFrame, immediate ? 0 : LIVE_DEBOUNCE_MS);
 }
 
-async function sendDrawing() {
+async function sendCurrentFrame() {
+  if (!client) {
+    log("MQTT is not connected");
+    return;
+  }
+
+  if (sending) {
+    sendQueued = true;
+    return;
+  }
+
+  sending = true;
+  sendQueued = false;
+  updateActionStates();
+
   try {
     const pixels = collectColoredPixels();
     publishJson({ command: "fill", color: BLACK });
+    await wait(70);
 
     let packetCount = 0;
 
     for (let index = 0; index < pixels.length; index += PIXELS_PER_PACKET) {
-      const chunk = pixels.slice(index, index + PIXELS_PER_PACKET);
-      publishJson({ command: "pixels", data: chunk });
+      publishJson({ command: "pixels", data: pixels.slice(index, index + PIXELS_PER_PACKET) });
       packetCount += 1;
-      await wait(50);
+      await wait(30);
     }
 
-    log(`Sent drawing: ${pixels.length} pixels in ${packetCount} packet(s)`);
+    log(`Sent frame: ${pixels.length} pixels in ${packetCount} packet(s)`);
   } catch (error) {
     log(error.message);
     setMqttStatus("warn", "MQTT Error");
+  } finally {
+    sending = false;
+    updateActionStates();
+
+    if (sendQueued) {
+      sendCurrentFrame();
+    }
   }
 }
 
@@ -318,11 +710,9 @@ function collectColoredPixels() {
   const pixels = [];
 
   frameBuffer.forEach((color, index) => {
-    if (color === BLACK) {
-      return;
+    if (color !== BLACK) {
+      pixels.push([index % WIDTH, Math.floor(index / WIDTH), color]);
     }
-
-    pixels.push([index % WIDTH, Math.floor(index / WIDTH), color]);
   });
 
   return pixels;
@@ -368,17 +758,7 @@ function saveSettings(settings) {
     return;
   }
 
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({
-      host: settings.host,
-      port: settings.port,
-      path: settings.path,
-      username: settings.username,
-      password: settings.password,
-      remember: true,
-    })
-  );
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
 }
 
 function loadSettings() {
@@ -409,10 +789,6 @@ function normalizePath(path) {
   return path.startsWith("/") ? path : `/${path}`;
 }
 
-function normalizeColor(color) {
-  return color.toLowerCase();
-}
-
 function setMqttStatus(kind, label) {
   setStatus(elements.mqttStatus, kind, label);
 }
@@ -426,10 +802,12 @@ function setStatus(element, kind, label) {
   element.innerHTML = `<span class="dot ${dotClass}"></span>${label}`;
 }
 
-function setConnectionButtonsDisabled(disabled) {
+function updateActionStates() {
+  const connected = Boolean(client && client.connected);
   elements.connectionButtons.forEach((button) => {
-    button.disabled = disabled;
+    button.disabled = !connected || sending;
   });
+  elements.sendFrame.textContent = sending ? "Sending" : "Send to LED";
 }
 
 function wait(ms) {
@@ -439,5 +817,5 @@ function wait(ms) {
 function log(message) {
   const stamp = new Date().toLocaleTimeString();
   const next = `[${stamp}] ${message}\n${elements.log.textContent}`;
-  elements.log.textContent = next.slice(0, 5000);
+  elements.log.textContent = next.slice(0, 6000);
 }
