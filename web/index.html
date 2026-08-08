@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LED Board Control</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="workspace">
+        <header class="topbar">
+          <div>
+            <h1>LED Board</h1>
+            <p>64 x 32 Matrix Portal controller</p>
+          </div>
+          <div class="status-strip">
+            <span class="status-pill" id="mqttStatus">
+              <span class="dot dot-idle"></span>
+              MQTT Disconnected
+            </span>
+            <span class="status-pill" id="ledStatus">
+              <span class="dot dot-idle"></span>
+              LED Unknown
+            </span>
+          </div>
+        </header>
+
+        <section class="panel-grid">
+          <form class="connection-panel" id="connectionForm">
+            <label>
+              Host
+              <input
+                id="hostInput"
+                autocomplete="off"
+                spellcheck="false"
+                value="lbbfe681.ala.eu-central-1.emqxsl.com"
+              />
+            </label>
+
+            <div class="split">
+              <label>
+                Port
+                <input id="portInput" inputmode="numeric" value="8084" />
+              </label>
+              <label>
+                Path
+                <input id="pathInput" autocomplete="off" value="/mqtt" />
+              </label>
+            </div>
+
+            <label>
+              Username
+              <input id="usernameInput" autocomplete="username" value="LED-Web" />
+            </label>
+
+            <label>
+              Password
+              <input id="passwordInput" autocomplete="current-password" type="password" />
+            </label>
+
+            <label class="checkbox-row">
+              <input id="rememberInput" type="checkbox" />
+              <span>Remember on this browser</span>
+            </label>
+
+            <div class="button-row">
+              <button class="primary" id="connectButton" type="submit">Connect</button>
+              <button id="disconnectButton" type="button" disabled>Disconnect</button>
+            </div>
+          </form>
+
+          <section class="control-panel">
+            <div class="preview" aria-label="LED preview">
+              <div class="matrix-preview" id="matrixPreview"></div>
+            </div>
+
+            <div class="command-grid">
+              <button class="swatch red" data-command="fill" data-color="#ff0000">Red</button>
+              <button class="swatch green" data-command="fill" data-color="#00ff00">Green</button>
+              <button class="swatch blue" data-command="fill" data-color="#0000ff">Blue</button>
+              <button class="swatch heart" data-command="heart">Heart</button>
+            </div>
+
+            <pre class="log" id="logOutput" aria-live="polite"></pre>
+          </section>
+        </section>
+      </section>
+    </main>
+
+    <script src="./mqtt-lite.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
