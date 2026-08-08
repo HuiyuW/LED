@@ -82,7 +82,7 @@ function boot() {
   bindEvents();
   setMqttStatus("idle", "MQTT Disconnected");
   setLedStatus("idle", "LED Unknown");
-  renderActiveMode(false);
+  setMode("draw", false);
   updateActionStates();
   log("Ready");
 }
@@ -198,20 +198,20 @@ function buildPreview() {
   elements.preview.append(fragment);
 }
 
-function setMode(mode) {
-  if (activeMode === mode) {
-    return;
-  }
-
+function setMode(mode, allowLive = true) {
   activeMode = mode;
   drawing = false;
 
   elements.modeTabs.forEach((button) => {
-    button.classList.toggle("is-active", button.dataset.mode === mode);
+    const active = button.dataset.mode === mode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
   });
 
   elements.modePanels.forEach((panel) => {
-    panel.classList.toggle("is-active", panel.dataset.panel === mode);
+    const active = panel.dataset.panel === mode;
+    panel.classList.toggle("is-active", active);
+    panel.hidden = !active;
   });
 
   if (mode !== "text") {
@@ -220,7 +220,7 @@ function setMode(mode) {
     restartTextScroll();
   }
 
-  renderActiveMode(true);
+  renderActiveMode(allowLive);
 }
 
 function setDrawTool(tool) {
