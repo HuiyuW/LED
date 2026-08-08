@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LED Studio</title>
-    <link rel="stylesheet" href="./styles.css?v=2026080804" />
+    <link rel="stylesheet" href="./styles.css?v=2026080809" />
   </head>
   <body>
     <main class="shell">
@@ -101,6 +101,51 @@
                   <input id="textBgInput" type="color" value="#000000" />
                 </label>
               </div>
+              <div class="emoji-row" aria-label="Mood emoji presets">
+                <button data-emoji="😊" type="button">😊 Happy</button>
+                <button data-emoji="😢" type="button">😢 Sad</button>
+                <button data-emoji="😟" type="button">😟 Anxious</button>
+                <button data-emoji="😍" type="button">😍 Love</button>
+                <button data-emoji="🥰" type="button">🥰 Warm</button>
+                <button data-emoji="😴" type="button">😴 Tired</button>
+                <button data-emoji="✨" type="button">✨ Spark</button>
+                <button data-emoji="❤️" type="button">❤️ Heart</button>
+              </div>
+              <div class="style-grid">
+                <label>
+                  Font
+                  <select id="textFontInput">
+                    <option value="system">Clean Sans</option>
+                    <option value="poster">Poster</option>
+                    <option value="condensed">Condensed Ad</option>
+                    <option value="serif">Editorial</option>
+                    <option value="mono">Pixel Mono</option>
+                  </select>
+                </label>
+                <label>
+                  Weight
+                  <select id="textWeightInput">
+                    <option value="700">Bold</option>
+                    <option value="400">Regular</option>
+                    <option value="900">Heavy</option>
+                  </select>
+                </label>
+                <label>
+                  Style
+                  <select id="textStyleInput">
+                    <option value="normal">Normal</option>
+                    <option value="italic">Italic</option>
+                  </select>
+                </label>
+                <label>
+                  Align
+                  <select id="textAlignInput">
+                    <option value="center">Center</option>
+                    <option value="left">Left</option>
+                    <option value="right">Right</option>
+                  </select>
+                </label>
+              </div>
               <div class="slider-grid text-sliders">
                 <label>
                   Font size
@@ -141,7 +186,7 @@
                 </label>
                 <label>
                   Text color
-                  <input id="infoTextColorInput" type="color" value="#ffffff" />
+                  <input id="infoLine1ColorInput" type="color" value="#ffffff" />
                 </label>
                 <label>
                   Background
@@ -155,7 +200,86 @@
               <div class="frame-meta">
                 <span id="weatherStatus">Weather not loaded</span>
               </div>
-            </div>
+              <div class="info-style-grid">
+                <label>
+                  Time font
+                  <select id="infoLine1FontInput">
+                    <option value="poster">Poster</option>
+                    <option value="system">Clean Sans</option>
+                    <option value="condensed">Condensed Ad</option>
+                    <option value="serif">Editorial</option>
+                    <option value="mono">Pixel Mono</option>
+                  </select>
+                </label>
+                <label>
+                  Time weight
+                  <select id="infoLine1WeightInput">
+                    <option value="900">Heavy</option>
+                    <option value="700">Bold</option>
+                    <option value="400">Regular</option>
+                  </select>
+                </label>
+                <label>
+                  Time style
+                  <select id="infoLine1StyleInput">
+                    <option value="normal">Normal</option>
+                    <option value="italic">Italic</option>
+                  </select>
+                </label>
+                <label>
+                  Time size
+                  <input id="infoLine1SizeInput" min="8" max="24" step="1" type="range" value="14" />
+                </label>
+                <label>
+                  Time X
+                  <input id="infoLine1XInput" min="0" max="63" step="1" type="range" value="1" />
+                </label>
+                <label>
+                  Time Y
+                  <input id="infoLine1YInput" min="8" max="31" step="1" type="range" value="14" />
+                </label>
+                <label>
+                  Weather color
+                  <input id="infoLine2ColorInput" type="color" value="#ffffff" />
+                </label>
+                <label>
+                  Weather font
+                  <select id="infoLine2FontInput">
+                    <option value="system">Clean Sans</option>
+                    <option value="poster">Poster</option>
+                    <option value="condensed">Condensed Ad</option>
+                    <option value="serif">Editorial</option>
+                    <option value="mono">Pixel Mono</option>
+                  </select>
+                </label>
+                <label>
+                  Weather weight
+                  <select id="infoLine2WeightInput">
+                    <option value="700">Bold</option>
+                    <option value="400">Regular</option>
+                    <option value="900">Heavy</option>
+                  </select>
+                </label>
+                <label>
+                  Weather style
+                  <select id="infoLine2StyleInput">
+                    <option value="normal">Normal</option>
+                    <option value="italic">Italic</option>
+                  </select>
+                </label>
+                <label>
+                  Weather size
+                  <input id="infoLine2SizeInput" min="7" max="18" step="1" type="range" value="10" />
+                </label>
+                <label>
+                  Weather X
+                  <input id="infoLine2XInput" min="0" max="63" step="1" type="range" value="1" />
+                </label>
+                <label>
+                  Weather Y
+                  <input id="infoLine2YInput" min="8" max="31" step="1" type="range" value="29" />
+                </label>
+              </div>            </div>
             <div class="mode-panel" data-panel="image">
               <div class="import-row">
                 <label class="file-input">
@@ -228,6 +352,9 @@
 
     <canvas id="workCanvas" width="64" height="32" hidden></canvas>
     <script src="./mqtt-lite.js"></script>
-    <script src="./app.js?v=2026080804"></script>
+    <script src="./app.js?v=2026080809"></script>
   </body>
 </html>
+
+
+

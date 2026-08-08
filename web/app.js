@@ -21,16 +21,34 @@ const elements = {
   text: document.querySelector("#textInput"),
   textColor: document.querySelector("#textColorInput"),
   textBg: document.querySelector("#textBgInput"),
+  textFont: document.querySelector("#textFontInput"),
+  textWeight: document.querySelector("#textWeightInput"),
+  textStyle: document.querySelector("#textStyleInput"),
+  textAlign: document.querySelector("#textAlignInput"),
   fontSize: document.querySelector("#fontSizeInput"),
   textY: document.querySelector("#textYInput"),
   scrollSpeed: document.querySelector("#scrollSpeedInput"),
   scroll: document.querySelector("#scrollInput"),
+  emojiButtons: document.querySelectorAll("[data-emoji]"),
   restartText: document.querySelector("#restartTextButton"),
   stopText: document.querySelector("#stopTextButton"),
   infoLocation: document.querySelector("#infoLocationInput"),
   infoLine1: document.querySelector("#infoLine1Input"),
   infoLine2: document.querySelector("#infoLine2Input"),
-  infoTextColor: document.querySelector("#infoTextColorInput"),
+  infoLine1Color: document.querySelector("#infoLine1ColorInput"),
+  infoLine1Font: document.querySelector("#infoLine1FontInput"),
+  infoLine1Weight: document.querySelector("#infoLine1WeightInput"),
+  infoLine1Style: document.querySelector("#infoLine1StyleInput"),
+  infoLine1Size: document.querySelector("#infoLine1SizeInput"),
+  infoLine1X: document.querySelector("#infoLine1XInput"),
+  infoLine1Y: document.querySelector("#infoLine1YInput"),
+  infoLine2Color: document.querySelector("#infoLine2ColorInput"),
+  infoLine2Font: document.querySelector("#infoLine2FontInput"),
+  infoLine2Weight: document.querySelector("#infoLine2WeightInput"),
+  infoLine2Style: document.querySelector("#infoLine2StyleInput"),
+  infoLine2Size: document.querySelector("#infoLine2SizeInput"),
+  infoLine2X: document.querySelector("#infoLine2XInput"),
+  infoLine2Y: document.querySelector("#infoLine2YInput"),
   infoBg: document.querySelector("#infoBgInput"),
   infoRefresh: document.querySelector("#infoRefreshInput"),
   weatherStatus: document.querySelector("#weatherStatus"),
@@ -156,7 +174,15 @@ function bindEvents() {
     input.addEventListener("input", () => renderSourcePreview());
   });
 
-  [elements.text, elements.textColor, elements.textBg, elements.fontSize, elements.textY, elements.scrollSpeed, elements.scroll].forEach((input) => {
+  elements.emojiButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      insertTextAtCursor(elements.text, button.dataset.emoji);
+      restartTextScroll();
+      setMode("text");
+      renderActiveMode(true);
+    });
+  });
+  [elements.text, elements.textColor, elements.textBg, elements.textFont, elements.textWeight, elements.textStyle, elements.textAlign, elements.fontSize, elements.textY, elements.scrollSpeed, elements.scroll].forEach((input) => {
     input.addEventListener("input", () => {
       restartTextScroll();
       renderActiveMode(true);
@@ -175,7 +201,7 @@ function bindEvents() {
     renderActiveMode(true);
   });
 
-  [elements.infoLocation, elements.infoLine1, elements.infoLine2, elements.infoTextColor, elements.infoBg, elements.infoRefresh].forEach((input) => {
+  [elements.infoLocation, elements.infoLine1, elements.infoLine2, elements.infoLine1Color, elements.infoLine1Font, elements.infoLine1Weight, elements.infoLine1Style, elements.infoLine1Size, elements.infoLine1X, elements.infoLine1Y, elements.infoLine2Color, elements.infoLine2Font, elements.infoLine2Weight, elements.infoLine2Style, elements.infoLine2Size, elements.infoLine2X, elements.infoLine2Y, elements.infoBg, elements.infoRefresh].forEach((input) => {
     input.addEventListener("input", () => {
       renderActiveMode(true);
       updateInfoTimers();
@@ -218,6 +244,14 @@ function buildPreview() {
   elements.preview.append(fragment);
 }
 
+function insertTextAtCursor(input, value) {
+  const start = input.selectionStart || input.value.length;
+  const end = input.selectionEnd || input.value.length;
+  input.value = `${input.value.slice(0, start)}${value}${input.value.slice(end)}`;
+  input.focus();
+  const next = start + value.length;
+  input.setSelectionRange(next, next);
+}
 function setMode(mode, allowLive = true) {
   activeMode = mode;
   drawing = false;
@@ -379,13 +413,13 @@ function renderTextFrame() {
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  ctx.font = fontString(fontSize);
+  ctx.font = fontString(fontSize, elements.textFont.value, elements.textWeight.value, elements.textStyle.value);
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = color;
 
   textWidth = Math.ceil(ctx.measureText(text).width);
   const shouldScroll = elements.scroll.checked && textWidth > WIDTH;
-  const x = shouldScroll ? scrollX : Math.floor((WIDTH - textWidth) / 2);
+  const x = shouldScroll ? scrollX : alignedTextX(textWidth, elements.textAlign.value);
   ctx.fillText(text, x, y);
 
   updateFrameFromWorkCanvas();
@@ -439,8 +473,25 @@ function restartTextScroll() {
   stopTextScroll(true);
 }
 
-function fontString(size) {
-  return `700 ${size}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", Arial, sans-serif`;
+function fontString(size, family = "system", weight = "700", style = "normal") {
+  const fontFamily = fontFamilyStack(family);
+  const safeStyle = style === "italic" ? "italic" : "normal";
+  return `${safeStyle} ${weight} ${size}px ${fontFamily}`;
+}
+
+function fontFamilyStack(family) {
+  const emojiFallback = `"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji"`;
+  if (family === "poster") return `Impact, "Arial Black", Haettenschweiler, ${emojiFallback}, sans-serif`;
+  if (family === "condensed") return `"Arial Narrow", "Aptos Narrow", "Bahnschrift Condensed", Impact, ${emojiFallback}, sans-serif`;
+  if (family === "serif") return `Georgia, "Times New Roman", ${emojiFallback}, serif`;
+  if (family === "mono") return `"Cascadia Mono", Consolas, "Courier New", ${emojiFallback}, monospace`;
+  return `"Segoe UI", Arial, ${emojiFallback}, sans-serif`;
+}
+
+function alignedTextX(width, align) {
+  if (align === "left") return 1;
+  if (align === "right") return WIDTH - width - 1;
+  return Math.floor((WIDTH - width) / 2);
 }
 
 function updateInfoTimers() {
@@ -487,7 +538,8 @@ function renderInfoFrame() {
   const ctx = elements.workCanvas.getContext("2d", { willReadFrequently: true });
   const sourceCtx = elements.sourceCanvas.getContext("2d");
   const bg = normalizeColor(elements.infoBg.value);
-  const color = normalizeColor(elements.infoTextColor.value);
+  const line1Color = normalizeColor(elements.infoLine1Color.value);
+  const line2Color = normalizeColor(elements.infoLine2Color.value);
   const timeText = berlinTimeText();
   const tempText = weatherData ? String(Math.round(weatherData.temperature_2m)) : "--";
   const weatherText = weatherData ? weatherLabel(weatherData.weather_code) : "...";
@@ -497,12 +549,13 @@ function renderInfoFrame() {
 
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  ctx.fillStyle = color;
   ctx.textBaseline = "alphabetic";
-  ctx.font = '700 14px "Segoe UI Emoji", "Apple Color Emoji", Arial, sans-serif';
-  ctx.fillText(line1, 1, 14);
-  ctx.font = '700 10px "Segoe UI Emoji", "Apple Color Emoji", Arial, sans-serif';
-  ctx.fillText(line2, 1, 29);
+  ctx.fillStyle = line1Color;
+  ctx.font = fontString(Number(elements.infoLine1Size.value), elements.infoLine1Font.value, elements.infoLine1Weight.value, elements.infoLine1Style.value);
+  ctx.fillText(line1, Number(elements.infoLine1X.value), Number(elements.infoLine1Y.value));
+  ctx.fillStyle = line2Color;
+  ctx.font = fontString(Number(elements.infoLine2Size.value), elements.infoLine2Font.value, elements.infoLine2Weight.value, elements.infoLine2Style.value);
+  ctx.fillText(line2, Number(elements.infoLine2X.value), Number(elements.infoLine2Y.value));
 
   updateFrameFromWorkCanvas();
   sourceCtx.fillStyle = "#10161a";
@@ -941,3 +994,11 @@ function log(message) {
   const next = `[${stamp}] ${message}\n${elements.log.textContent}`;
   elements.log.textContent = next.slice(0, 6000);
 }
+
+
+
+
+
+
+
+
