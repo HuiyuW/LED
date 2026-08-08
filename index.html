@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LED Studio</title>
-    <link rel="stylesheet" href="./styles.css?v=2026080802" />
+    <link rel="stylesheet" href="./styles.css?v=2026080804" />
   </head>
   <body>
     <main class="shell">
@@ -63,6 +63,7 @@
             <div class="mode-tabs" role="tablist" aria-label="Editor modes">
               <button class="mode-tab is-active" data-mode="draw" type="button">Draw</button>
               <button class="mode-tab" data-mode="text" type="button">Text</button>
+              <button class="mode-tab" data-mode="info" type="button">Info</button>
               <button class="mode-tab" data-mode="image" type="button">Image</button>
             </div>
 
@@ -124,6 +125,37 @@
               </div>
             </div>
 
+            <div class="mode-panel" data-panel="info">
+              <div class="info-grid">
+                <label>
+                  Location
+                  <input id="infoLocationInput" value="Berlin" />
+                </label>
+                <label>
+                  Main line
+                  <input id="infoLine1Input" value="{time}" />
+                </label>
+                <label>
+                  Detail line
+                  <input id="infoLine2Input" value="{temp}C {weather}" />
+                </label>
+                <label>
+                  Text color
+                  <input id="infoTextColorInput" type="color" value="#ffffff" />
+                </label>
+                <label>
+                  Background
+                  <input id="infoBgInput" type="color" value="#000000" />
+                </label>
+                <label class="checkbox-row live-toggle">
+                  <input id="infoRefreshInput" type="checkbox" checked />
+                  <span>Auto refresh</span>
+                </label>
+              </div>
+              <div class="frame-meta">
+                <span id="weatherStatus">Weather not loaded</span>
+              </div>
+            </div>
             <div class="mode-panel" data-panel="image">
               <div class="import-row">
                 <label class="file-input">
@@ -196,6 +228,6 @@
 
     <canvas id="workCanvas" width="64" height="32" hidden></canvas>
     <script src="./mqtt-lite.js"></script>
-    <script src="./app.js?v=2026080802"></script>
+    <script src="./app.js?v=2026080804"></script>
   </body>
 </html>

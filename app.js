@@ -27,6 +27,13 @@ const elements = {
   scroll: document.querySelector("#scrollInput"),
   restartText: document.querySelector("#restartTextButton"),
   stopText: document.querySelector("#stopTextButton"),
+  infoLocation: document.querySelector("#infoLocationInput"),
+  infoLine1: document.querySelector("#infoLine1Input"),
+  infoLine2: document.querySelector("#infoLine2Input"),
+  infoTextColor: document.querySelector("#infoTextColorInput"),
+  infoBg: document.querySelector("#infoBgInput"),
+  infoRefresh: document.querySelector("#infoRefreshInput"),
+  weatherStatus: document.querySelector("#weatherStatus"),
   image: document.querySelector("#imageInput"),
   orientation: document.querySelector("#orientationInput"),
   fit: document.querySelector("#fitInput"),
@@ -57,6 +64,9 @@ const BLACK = "#000000";
 const PIXELS_PER_PACKET = 80;
 const LIVE_DEBOUNCE_MS = 420;
 const SCROLL_INTERVAL_MS = 420;
+const INFO_CLOCK_MS = 60000;
+const WEATHER_REFRESH_MS = 15 * 60 * 1000;
+const BERLIN_WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.405&current=temperature_2m,weather_code,wind_speed_10m&timezone=Europe%2FBerlin";
 
 let client = null;
 let activeMode = "draw";
@@ -72,6 +82,9 @@ let textWidth = 0;
 let sending = false;
 let drawing = false;
 let sendQueued = false;
+let infoTimer = null;
+let weatherTimer = null;
+let weatherData = null;
 
 boot();
 
@@ -162,6 +175,13 @@ function bindEvents() {
     renderActiveMode(true);
   });
 
+  [elements.infoLocation, elements.infoLine1, elements.infoLine2, elements.infoTextColor, elements.infoBg, elements.infoRefresh].forEach((input) => {
+    input.addEventListener("input", () => {
+      renderActiveMode(true);
+      updateInfoTimers();
+    });
+  });
+
   elements.image.addEventListener("change", handleImageFile);
   [elements.orientation, elements.fit, elements.offsetX, elements.offsetY, elements.zoom, elements.brightness].forEach((input) => {
     input.addEventListener("input", () => renderActiveMode(true));
@@ -220,6 +240,7 @@ function setMode(mode, allowLive = true) {
     restartTextScroll();
   }
 
+  updateInfoTimers();
   renderActiveMode(allowLive);
 }
 
@@ -302,6 +323,10 @@ function renderActiveMode(allowLive) {
 
   if (activeMode === "text") {
     renderTextFrame();
+  }
+
+  if (activeMode === "info") {
+    renderInfoFrame();
   }
 
   if (activeMode === "image") {
@@ -418,6 +443,103 @@ function fontString(size) {
   return `700 ${size}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", Arial, sans-serif`;
 }
 
+function updateInfoTimers() {
+  if (infoTimer) {
+    window.clearInterval(infoTimer);
+    infoTimer = null;
+  }
+
+  if (weatherTimer) {
+    window.clearInterval(weatherTimer);
+    weatherTimer = null;
+  }
+
+  if (activeMode !== "info" || !elements.infoRefresh.checked) {
+    return;
+  }
+
+  fetchBerlinWeather();
+  infoTimer = window.setInterval(() => renderActiveMode(true), INFO_CLOCK_MS);
+  weatherTimer = window.setInterval(fetchBerlinWeather, WEATHER_REFRESH_MS);
+}
+
+async function fetchBerlinWeather() {
+  try {
+    const response = await fetch(BERLIN_WEATHER_URL, { cache: "no-store" });
+
+    if (!response.ok) {
+      throw new Error(`weather HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    weatherData = data.current || null;
+    const temp = weatherData && Math.round(weatherData.temperature_2m);
+    const label = weatherData ? weatherLabel(weatherData.weather_code) : "unknown";
+    elements.weatherStatus.textContent = weatherData ? `Berlin weather: ${temp}C ${label}` : "Weather unavailable";
+    renderActiveMode(true);
+  } catch (error) {
+    elements.weatherStatus.textContent = `Weather failed: ${error.message}`;
+    log(`Weather failed: ${error.message}`);
+  }
+}
+
+function renderInfoFrame() {
+  const ctx = elements.workCanvas.getContext("2d", { willReadFrequently: true });
+  const sourceCtx = elements.sourceCanvas.getContext("2d");
+  const bg = normalizeColor(elements.infoBg.value);
+  const color = normalizeColor(elements.infoTextColor.value);
+  const timeText = berlinTimeText();
+  const tempText = weatherData ? String(Math.round(weatherData.temperature_2m)) : "--";
+  const weatherText = weatherData ? weatherLabel(weatherData.weather_code) : "...";
+  const windText = weatherData ? String(Math.round(weatherData.wind_speed_10m)) : "--";
+  const line1 = fillInfoTemplate(elements.infoLine1.value, timeText, tempText, weatherText, windText);
+  const line2 = fillInfoTemplate(elements.infoLine2.value, timeText, tempText, weatherText, windText);
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = color;
+  ctx.textBaseline = "alphabetic";
+  ctx.font = '700 14px "Segoe UI Emoji", "Apple Color Emoji", Arial, sans-serif';
+  ctx.fillText(line1, 1, 14);
+  ctx.font = '700 10px "Segoe UI Emoji", "Apple Color Emoji", Arial, sans-serif';
+  ctx.fillText(line2, 1, 29);
+
+  updateFrameFromWorkCanvas();
+  sourceCtx.fillStyle = "#10161a";
+  sourceCtx.fillRect(0, 0, elements.sourceCanvas.width, elements.sourceCanvas.height);
+  sourceCtx.imageSmoothingEnabled = false;
+  sourceCtx.drawImage(elements.workCanvas, 0, 0, elements.sourceCanvas.width, elements.sourceCanvas.height);
+  updateFrameInfo("Info mode · Berlin time and weather");
+}
+
+function fillInfoTemplate(template, timeText, tempText, weatherText, windText) {
+  return template
+    .replaceAll("{time}", timeText)
+    .replaceAll("{temp}", tempText)
+    .replaceAll("{weather}", weatherText)
+    .replaceAll("{wind}", windText);
+}
+
+function berlinTimeText() {
+  return new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date());
+}
+
+function weatherLabel(code) {
+  if (code === 0) return "Sunny";
+  if ([1, 2].includes(code)) return "Partly";
+  if (code === 3) return "Cloudy";
+  if ([45, 48].includes(code)) return "Fog";
+  if ([51, 53, 55, 56, 57].includes(code)) return "Drizzle";
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "Rain";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "Snow";
+  if ([95, 96, 99].includes(code)) return "Storm";
+  return "Weather";
+}
 async function handleImageFile() {
   const file = elements.image.files && elements.image.files[0];
 
