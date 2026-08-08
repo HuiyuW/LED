@@ -54,7 +54,7 @@ button:hover:not(:disabled) {
 }
 
 .shell {
-  width: min(1100px, calc(100vw - 32px));
+  width: min(1180px, calc(100vw - 32px));
   margin: 0 auto;
   padding: 32px 0;
 }
@@ -168,6 +168,12 @@ input:focus {
   box-shadow: 0 0 0 3px rgba(23, 126, 137, 0.14);
 }
 
+input[type="color"] {
+  width: 46px;
+  min-height: 42px;
+  padding: 4px;
+}
+
 .split {
   display: grid;
   grid-template-columns: 0.8fr 1.2fr;
@@ -205,14 +211,58 @@ input:focus {
 
 .control-panel {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   padding: 22px;
+}
+
+.editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  justify-content: space-between;
+}
+
+.tool-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.color-group {
+  align-items: center;
+}
+
+.color-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.color-chip {
+  width: 32px;
+  min-height: 32px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.tool-button.is-active {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  color: var(--accent-strong);
+  font-weight: 720;
+}
+
+.push-tools {
+  margin-left: auto;
 }
 
 .preview {
   display: grid;
   place-items: center;
-  min-height: 330px;
+  min-height: 360px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #151a1d;
@@ -221,15 +271,18 @@ input:focus {
 .matrix-preview {
   display: grid;
   grid-template-columns: repeat(64, 1fr);
-  width: min(100%, 760px);
+  width: min(100%, 820px);
   aspect-ratio: 2 / 1;
   border: 1px solid #2a3338;
   background: #050708;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
 }
 
 .pixel {
   border: 1px solid rgba(255, 255, 255, 0.025);
-  background: #0a0d0f;
+  background: #000000;
 }
 
 .command-grid {
@@ -302,6 +355,19 @@ input:focus {
   .connection-panel {
     border-right: 0;
     border-bottom: 1px solid var(--line);
+  }
+
+  .control-panel {
+    padding: 16px;
+  }
+
+  .editor-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .push-tools {
+    margin-left: 0;
   }
 
   .command-grid {

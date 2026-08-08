@@ -1,6 +1,6 @@
 # LED Board Web Prototype
 
-Local browser prototype for controlling the Matrix Portal LED board through EMQX WebSocket MQTT.
+Local browser prototype for controlling and drawing on the Matrix Portal LED board through EMQX WebSocket MQTT.
 
 ## Run
 
@@ -15,4 +15,4 @@ Open:
 http://localhost:5173
 ```
 
-Use the EMQX WebSocket account, for example `LED-Web`, then connect and send `Red`, `Green`, `Blue`, or `Heart`.
+Connect with the EMQX WebSocket account, draw on the 64 x 32 grid, then use `Send Drawing`.

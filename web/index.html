@@ -71,15 +71,41 @@
           </form>
 
           <section class="control-panel">
-            <div class="preview" aria-label="LED preview">
+            <div class="editor-head">
+              <div class="tool-group color-group">
+                <label class="color-label">
+                  Color
+                  <input id="colorInput" type="color" value="#ff80ff" />
+                </label>
+                <button class="color-chip" data-color-select="#ff0000" type="button"></button>
+                <button class="color-chip" data-color-select="#00ff00" type="button"></button>
+                <button class="color-chip" data-color-select="#0000ff" type="button"></button>
+                <button class="color-chip" data-color-select="#ff80ff" type="button"></button>
+                <button class="color-chip" data-color-select="#ffffff" type="button"></button>
+              </div>
+
+              <div class="tool-group">
+                <button class="tool-button is-active" data-tool="pencil" type="button">Pencil</button>
+                <button class="tool-button" data-tool="eraser" type="button">Eraser</button>
+              </div>
+
+              <div class="tool-group push-tools">
+                <button id="clearButton" type="button">Clear</button>
+                <button class="primary requires-connection" id="sendDrawingButton" type="button" disabled>
+                  Send Drawing
+                </button>
+              </div>
+            </div>
+
+            <div class="preview" aria-label="LED pixel editor">
               <div class="matrix-preview" id="matrixPreview"></div>
             </div>
 
             <div class="command-grid">
-              <button class="swatch red" data-command="fill" data-color="#ff0000">Red</button>
-              <button class="swatch green" data-command="fill" data-color="#00ff00">Green</button>
-              <button class="swatch blue" data-command="fill" data-color="#0000ff">Blue</button>
-              <button class="swatch heart" data-command="heart">Heart</button>
+              <button class="swatch red requires-connection" data-command="fill" data-color="#ff0000">Red</button>
+              <button class="swatch green requires-connection" data-command="fill" data-color="#00ff00">Green</button>
+              <button class="swatch blue requires-connection" data-command="fill" data-color="#0000ff">Blue</button>
+              <button class="swatch heart requires-connection" data-command="heart">Heart</button>
             </div>
 
             <pre class="log" id="logOutput" aria-live="polite"></pre>

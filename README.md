@@ -1,6 +1,6 @@
 # LED
 
-Browser controller for a Matrix Portal 64 x 32 LED board through EMQX MQTT over WebSocket.
+Browser controller and pixel editor for a Matrix Portal 64 x 32 LED board through EMQX MQTT over WebSocket.
 
 ## Local test
 
@@ -18,13 +18,9 @@ Use the browser MQTT account, for example `LED-Web`, and keep the password out o
 
 ## GitHub Pages
 
-Publish from:
+This repository is published from `main` and `/ root`.
 
-```text
-Settings -> Pages -> Deploy from a branch -> main -> / root
-```
-
-Then open:
+Open:
 
 ```text
 https://huiyuw.github.io/LED/

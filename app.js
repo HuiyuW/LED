@@ -12,15 +12,29 @@ const elements = {
   ledStatus: document.querySelector("#ledStatus"),
   log: document.querySelector("#logOutput"),
   preview: document.querySelector("#matrixPreview"),
+  color: document.querySelector("#colorInput"),
+  clear: document.querySelector("#clearButton"),
+  sendDrawing: document.querySelector("#sendDrawingButton"),
   commandButtons: document.querySelectorAll("[data-command]"),
+  colorButtons: document.querySelectorAll("[data-color-select]"),
+  toolButtons: document.querySelectorAll("[data-tool]"),
+  connectionButtons: document.querySelectorAll(".requires-connection"),
 };
 
 const STORAGE_KEY = "led-board-web-settings";
 const FRAME_TOPIC = "led/frame";
 const STATUS_TOPIC = "led/status";
+const WIDTH = 64;
+const HEIGHT = 32;
+const PIXEL_COUNT = WIDTH * HEIGHT;
+const BLACK = "#000000";
+const PIXELS_PER_PACKET = 80;
 
 let client = null;
 let previewPixels = [];
+let frameBuffer = Array(PIXEL_COUNT).fill(BLACK);
+let activeTool = "pencil";
+let drawing = false;
 
 boot();
 
@@ -29,7 +43,7 @@ function boot() {
   loadSettings();
   setMqttStatus("idle", "MQTT Disconnected");
   setLedStatus("idle", "LED Unknown");
-  setCommandButtonsDisabled(true);
+  setConnectionButtonsDisabled(true);
 
   elements.form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -46,13 +60,57 @@ function boot() {
     });
   });
 
+  elements.colorButtons.forEach((button) => {
+    const color = button.dataset.colorSelect;
+    button.style.background = color;
+    button.addEventListener("click", () => {
+      elements.color.value = color;
+      setTool("pencil");
+    });
+  });
+
+  elements.toolButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      setTool(button.dataset.tool);
+    });
+  });
+
+  elements.clear.addEventListener("click", () => {
+    clearCanvas();
+    log("Canvas cleared locally");
+  });
+
+  elements.sendDrawing.addEventListener("click", () => {
+    sendDrawing();
+  });
+
+  elements.preview.addEventListener("pointerdown", (event) => {
+    drawing = true;
+    elements.preview.setPointerCapture(event.pointerId);
+    paintFromEvent(event);
+  });
+
+  elements.preview.addEventListener("pointermove", (event) => {
+    if (drawing) {
+      paintFromEvent(event);
+    }
+  });
+
+  elements.preview.addEventListener("pointerup", () => {
+    drawing = false;
+  });
+
+  elements.preview.addEventListener("pointercancel", () => {
+    drawing = false;
+  });
+
   log("Ready");
 }
 
 function buildPreview() {
   const fragment = document.createDocumentFragment();
 
-  for (let index = 0; index < 64 * 32; index += 1) {
+  for (let index = 0; index < PIXEL_COUNT; index += 1) {
     const pixel = document.createElement("span");
     pixel.className = "pixel";
     previewPixels.push(pixel);
@@ -60,21 +118,77 @@ function buildPreview() {
   }
 
   elements.preview.append(fragment);
-  renderIdlePreview();
+  renderHeartPreview();
 }
 
-function renderIdlePreview() {
+function renderHeartPreview() {
+  frameBuffer = Array(PIXEL_COUNT).fill(BLACK);
+
   previewPixels.forEach((pixel, index) => {
-    const x = index % 64;
-    const y = Math.floor(index / 64);
+    const x = index % WIDTH;
+    const y = Math.floor(index / WIDTH);
     const glow = x > 19 && x < 45 && y > 8 && y < 24 && Math.abs(x - 32) + Math.abs(y - 16) < 17;
-    pixel.style.background = glow ? "#351421" : "#0a0d0f";
+    pixel.style.background = glow ? "#351421" : BLACK;
   });
 }
 
 function renderFill(color) {
+  frameBuffer.fill(color);
+
   previewPixels.forEach((pixel) => {
     pixel.style.background = color;
+  });
+}
+
+function clearCanvas() {
+  frameBuffer.fill(BLACK);
+
+  previewPixels.forEach((pixel) => {
+    pixel.style.background = BLACK;
+  });
+}
+
+function paintFromEvent(event) {
+  event.preventDefault();
+
+  const point = eventToPixel(event);
+
+  if (!point) {
+    return;
+  }
+
+  const color = activeTool === "eraser" ? BLACK : normalizeColor(elements.color.value);
+  setPixel(point.x, point.y, color);
+}
+
+function eventToPixel(event) {
+  const rect = elements.preview.getBoundingClientRect();
+  const x = Math.floor(((event.clientX - rect.left) / rect.width) * WIDTH);
+  const y = Math.floor(((event.clientY - rect.top) / rect.height) * HEIGHT);
+
+  if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) {
+    return null;
+  }
+
+  return { x, y };
+}
+
+function setPixel(x, y, color) {
+  const index = y * WIDTH + x;
+
+  if (frameBuffer[index] === color) {
+    return;
+  }
+
+  frameBuffer[index] = color;
+  previewPixels[index].style.background = color;
+}
+
+function setTool(tool) {
+  activeTool = tool;
+
+  elements.toolButtons.forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.tool === tool);
   });
 }
 
@@ -97,7 +211,7 @@ function connect() {
     setMqttStatus("ok", "MQTT Connected");
     elements.connect.disabled = true;
     elements.disconnect.disabled = false;
-    setCommandButtonsDisabled(false);
+    setConnectionButtonsDisabled(false);
     client.subscribe(STATUS_TOPIC);
     log(`Connected to ${settings.host}`);
   });
@@ -119,7 +233,7 @@ function connect() {
     setMqttStatus("idle", "MQTT Disconnected");
     elements.connect.disabled = false;
     elements.disconnect.disabled = true;
-    setCommandButtonsDisabled(true);
+    setConnectionButtonsDisabled(true);
     log("Connection closed");
   });
 
@@ -142,7 +256,7 @@ function disconnect() {
   setMqttStatus("idle", "MQTT Disconnected");
   elements.connect.disabled = false;
   elements.disconnect.disabled = true;
-  setCommandButtonsDisabled(true);
+  setConnectionButtonsDisabled(true);
 }
 
 function sendCommand(button) {
@@ -162,22 +276,64 @@ function sendCommand(button) {
   }
 
   try {
-    const message = JSON.stringify(payload);
-    client.publish(FRAME_TOPIC, message);
+    publishJson(payload);
 
     if (command === "fill") {
       renderFill(button.dataset.color);
     }
 
     if (command === "heart") {
-      renderIdlePreview();
+      renderHeartPreview();
     }
 
-    log(`${FRAME_TOPIC} ${message}`);
+    log(`${FRAME_TOPIC} ${JSON.stringify(payload)}`);
   } catch (error) {
     log(error.message);
     setMqttStatus("warn", "MQTT Error");
   }
+}
+
+async function sendDrawing() {
+  try {
+    const pixels = collectColoredPixels();
+    publishJson({ command: "fill", color: BLACK });
+
+    let packetCount = 0;
+
+    for (let index = 0; index < pixels.length; index += PIXELS_PER_PACKET) {
+      const chunk = pixels.slice(index, index + PIXELS_PER_PACKET);
+      publishJson({ command: "pixels", data: chunk });
+      packetCount += 1;
+      await wait(50);
+    }
+
+    log(`Sent drawing: ${pixels.length} pixels in ${packetCount} packet(s)`);
+  } catch (error) {
+    log(error.message);
+    setMqttStatus("warn", "MQTT Error");
+  }
+}
+
+function collectColoredPixels() {
+  const pixels = [];
+
+  frameBuffer.forEach((color, index) => {
+    if (color === BLACK) {
+      return;
+    }
+
+    pixels.push([index % WIDTH, Math.floor(index / WIDTH), color]);
+  });
+
+  return pixels;
+}
+
+function publishJson(payload) {
+  if (!client) {
+    throw new Error("MQTT is not connected");
+  }
+
+  client.publish(FRAME_TOPIC, JSON.stringify(payload));
 }
 
 function handleLedStatus(payload) {
@@ -253,6 +409,10 @@ function normalizePath(path) {
   return path.startsWith("/") ? path : `/${path}`;
 }
 
+function normalizeColor(color) {
+  return color.toLowerCase();
+}
+
 function setMqttStatus(kind, label) {
   setStatus(elements.mqttStatus, kind, label);
 }
@@ -266,10 +426,14 @@ function setStatus(element, kind, label) {
   element.innerHTML = `<span class="dot ${dotClass}"></span>${label}`;
 }
 
-function setCommandButtonsDisabled(disabled) {
-  elements.commandButtons.forEach((button) => {
+function setConnectionButtonsDisabled(disabled) {
+  elements.connectionButtons.forEach((button) => {
     button.disabled = disabled;
   });
+}
+
+function wait(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function log(message) {
