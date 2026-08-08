@@ -5,7 +5,6 @@ Browser controller for a Matrix Portal 64 x 32 LED board through EMQX MQTT over 
 ## Local test
 
 ```powershell
-cd web
 python -m http.server 5173
 ```
 
@@ -19,4 +18,14 @@ Use the browser MQTT account, for example `LED-Web`, and keep the password out o
 
 ## GitHub Pages
 
-This repository deploys the `web/` directory with GitHub Actions.
+Publish from:
+
+```text
+Settings -> Pages -> Deploy from a branch -> main -> / root
+```
+
+Then open:
+
+```text
+https://huiyuw.github.io/LED/
+```
