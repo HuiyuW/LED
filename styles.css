@@ -540,3 +540,20 @@ input[type="range"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.draw-file-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(220px, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+
+.draw-file-row .file-input {
+  min-width: 0;
+}
+
+@media (max-width: 920px) {
+  .draw-file-row {
+    grid-template-columns: 1fr;
+  }
+}

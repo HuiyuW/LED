@@ -18,6 +18,8 @@ const elements = {
   drawTools: document.querySelectorAll("[data-draw-tool]"),
   fillDraw: document.querySelector("#fillDrawButton"),
   clearDraw: document.querySelector("#clearDrawButton"),
+  saveDrawing: document.querySelector("#saveDrawingButton"),
+  drawingFile: document.querySelector("#drawingFileInput"),
   text: document.querySelector("#textInput"),
   textColor: document.querySelector("#textColorInput"),
   textBg: document.querySelector("#textBgInput"),
@@ -203,6 +205,9 @@ function bindEvents() {
     maybeLiveSend();
   });
 
+  elements.saveDrawing.addEventListener("click", saveDrawingFile);
+  elements.drawingFile.addEventListener("change", handleDrawingFile);
+
   elements.preview.addEventListener("pointerdown", (event) => {
     if (activeMode !== "draw") {
       return;
@@ -376,6 +381,108 @@ function setDrawTool(tool) {
   });
 }
 
+async function saveDrawingFile() {
+  const payload = {
+    type: "led-studio-drawing",
+    version: 1,
+    width: WIDTH,
+    height: HEIGHT,
+    savedAt: new Date().toISOString(),
+    pixels: [...frameBuffer],
+  };
+  const stamp = payload.savedAt.replace(/[:.]/g, "-");
+  const fileName = `led-drawing-${stamp}.json`;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+
+  try {
+    if (window.showSaveFilePicker) {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: fileName,
+        types: [
+          {
+            description: "LED Studio Drawing",
+            accept: { "application/json": [".json"] },
+          },
+        ],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      log(`Saved drawing file: ${fileName}`);
+      return;
+    }
+  } catch (error) {
+    if (error.name === "AbortError") {
+      log("Save drawing canceled");
+      return;
+    }
+
+    log(`Save dialog failed, using browser download: ${error.message}`);
+  }
+
+  downloadBlob(blob, fileName);
+  log(`Downloaded drawing file: ${fileName}`);
+}
+
+function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function handleDrawingFile() {
+  const file = elements.drawingFile.files && elements.drawingFile.files[0];
+
+  if (!file) {
+    return;
+  }
+
+  try {
+    const payload = JSON.parse(await file.text());
+    loadDrawingPayload(payload);
+    setMode("draw", false);
+    renderSourcePreview();
+    updateFrameInfo(`Draw mode · loaded ${file.name}`);
+    if (client && client.connected) {
+      await sendCurrentFrame();
+    } else {
+      maybeLiveSend(true);
+    }
+    log(`Loaded drawing file: ${file.name}`);
+  } catch (error) {
+    log(`Drawing load failed: ${error.message}`);
+  } finally {
+    elements.drawingFile.value = "";
+  }
+}
+
+function loadDrawingPayload(payload) {
+  if (!payload || payload.width !== WIDTH || payload.height !== HEIGHT || !Array.isArray(payload.pixels)) {
+    throw new Error("Expected a 64 x 32 LED Studio drawing file");
+  }
+
+  if (payload.pixels.length !== PIXEL_COUNT) {
+    throw new Error(`Expected ${PIXEL_COUNT} pixels, found ${payload.pixels.length}`);
+  }
+
+  frameBuffer = payload.pixels.map((color) => normalizeDrawingColor(color));
+  previewPixels.forEach((pixel, index) => {
+    pixel.style.background = frameBuffer[index];
+  });
+}
+
+function normalizeDrawingColor(color) {
+  if (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color)) {
+    return BLACK;
+  }
+
+  return color.toLowerCase();
+}
 function paintFromEvent(event) {
   event.preventDefault();
   const point = eventToPixel(event);
@@ -1692,6 +1799,11 @@ function log(message) {
   const next = `[${stamp}] ${message}\n${elements.log.textContent}`;
   elements.log.textContent = next.slice(0, 6000);
 }
+
+
+
+
+
 
 
 
