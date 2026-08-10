@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LED Studio</title>
-    <link rel="stylesheet" href="./styles.css?v=2026080809" />
+    <link rel="stylesheet" href="./styles.css?v=2026080814" />
   </head>
   <body>
     <main class="shell">
@@ -64,6 +64,7 @@
               <button class="mode-tab is-active" data-mode="draw" type="button">Draw</button>
               <button class="mode-tab" data-mode="text" type="button">Text</button>
               <button class="mode-tab" data-mode="info" type="button">Info</button>
+              <button class="mode-tab" data-mode="preset" type="button">Preset</button>
               <button class="mode-tab" data-mode="image" type="button">Image</button>
             </div>
 
@@ -101,15 +102,21 @@
                   <input id="textBgInput" type="color" value="#000000" />
                 </label>
               </div>
-              <div class="emoji-row" aria-label="Mood emoji presets">
-                <button data-emoji="😊" type="button">😊 Happy</button>
-                <button data-emoji="😢" type="button">😢 Sad</button>
-                <button data-emoji="😟" type="button">😟 Anxious</button>
-                <button data-emoji="😍" type="button">😍 Love</button>
-                <button data-emoji="🥰" type="button">🥰 Warm</button>
-                <button data-emoji="😴" type="button">😴 Tired</button>
-                <button data-emoji="✨" type="button">✨ Spark</button>
-                <button data-emoji="❤️" type="button">❤️ Heart</button>
+              <div class="emoji-picker">
+                <label>
+                  Mood emoji
+                  <select id="emojiSelect">
+                    <option value="😊">Happy - 😊</option>
+                    <option value="😢">Sad - 😢</option>
+                    <option value="😟">Anxious - 😟</option>
+                    <option value="😍">Love - 😍</option>
+                    <option value="🥰">Warm - 🥰</option>
+                    <option value="😴">Tired - 😴</option>
+                    <option value="✨">Spark - ✨</option>
+                    <option value="❤️">Heart - ❤️</option>
+                  </select>
+                </label>
+                <button id="insertEmojiButton" type="button">Insert Emoji</button>
               </div>
               <div class="style-grid">
                 <label>
@@ -280,6 +287,24 @@
                   <input id="infoLine2YInput" min="8" max="31" step="1" type="range" value="29" />
                 </label>
               </div>            </div>
+            <div class="mode-panel" data-panel="preset">
+              <div class="preset-grid">
+                <label class="preset-select-field">
+                  Preset pattern
+                  <select id="presetSelect"></select>
+                </label>
+                <label>
+                  Animation speed
+                  <input id="presetSpeedInput" min="120" max="1200" step="40" type="range" value="1200" />
+                </label>
+                <div class="button-cluster preset-actions">
+                  <button id="presetPlayButton" type="button">Play</button>
+                  <button id="presetPauseButton" type="button">Pause</button>
+                  <button id="presetRestartButton" type="button">Restart</button>
+                  <button id="presetApplyButton" type="button">Apply</button>
+                </div>
+              </div>
+            </div>
             <div class="mode-panel" data-panel="image">
               <div class="import-row">
                 <label class="file-input">
@@ -352,9 +377,14 @@
 
     <canvas id="workCanvas" width="64" height="32" hidden></canvas>
     <script src="./mqtt-lite.js"></script>
-    <script src="./app.js?v=2026080809"></script>
+    <script src="./app.js?v=2026080814"></script>
   </body>
 </html>
+
+
+
+
+
 
 
 
